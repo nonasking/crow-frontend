@@ -1,13 +1,16 @@
 import { describe, expect, it } from "vitest";
 import {
   DEFAULT_FILTERS,
+  applyCategorySelection,
   applyDateFilter,
   buildBudgetSummaryParams,
   buildFilterParams,
   buildQueryParams,
   getDatePresetRange,
   getInitialFilters,
+  isAllSelected,
   nextSortDir,
+  toggleAllValues,
 } from "@/lib/expenseFilters";
 import { Filters } from "@/types";
 
@@ -222,5 +225,88 @@ describe("buildFilterParams", () => {
     const only = buildFilterParams(filters);
     for (const [k, v] of only) expect(list.get(k)).toBe(v);
     expect(list.get("ordering")).toBe("-amount");
+  });
+});
+
+describe("isAllSelected", () => {
+  it("보이는 선택지가 전부 골라져 있으면 true", () => {
+    expect(isAllSelected(["CARD", "CASH"], ["CASH", "CARD"])).toBe(true);
+  });
+
+  it("하나라도 빠지면 false", () => {
+    expect(isAllSelected(["CARD"], ["CARD", "CASH"])).toBe(false);
+  });
+
+  it("선택지가 없으면 false (빈 목록을 '전부 골랐다'로 보지 않는다)", () => {
+    expect(isAllSelected([], [])).toBe(false);
+    expect(isAllSelected(["CARD"], [])).toBe(false);
+  });
+});
+
+describe("toggleAllValues", () => {
+  it("일부만 골랐으면 빠진 것을 채운다", () => {
+    expect(toggleAllValues(["CASH"], ["CARD", "CASH", "TRANSFER"])).toEqual([
+      "CASH",
+      "CARD",
+      "TRANSFER",
+    ]);
+  });
+
+  it("아무것도 안 골랐으면 전부 고른다", () => {
+    expect(toggleAllValues([], ["CARD", "CASH"])).toEqual(["CARD", "CASH"]);
+  });
+
+  it("전부 골라져 있으면 전부 뺀다", () => {
+    expect(toggleAllValues(["CARD", "CASH"], ["CARD", "CASH"])).toEqual([]);
+  });
+
+  it("보이는 선택지 밖의 기존 선택은 건드리지 않는다", () => {
+    expect(toggleAllValues(["CAFE"], ["MEAL", "SNACK"])).toEqual(["CAFE", "MEAL", "SNACK"]);
+    expect(toggleAllValues(["CAFE", "MEAL", "SNACK"], ["MEAL", "SNACK"])).toEqual(["CAFE"]);
+  });
+});
+
+describe("applyCategorySelection", () => {
+  const map = {
+    FOOD: ["MEAL", "CAFE"],
+    TRANSPORT: ["TAXI", "BUS"],
+  };
+
+  it("새 대분류에 속하는 소분류만 남긴다", () => {
+    const filters = { ...DEFAULT_FILTERS, category: ["FOOD", "TRANSPORT"], sub_category: ["CAFE", "TAXI"] };
+    expect(applyCategorySelection(filters, ["FOOD"], map)).toEqual({
+      category: ["FOOD"],
+      sub_category: ["CAFE"],
+    });
+  });
+
+  it("대분류를 추가하면 기존 소분류는 그대로 둔다", () => {
+    const filters = { ...DEFAULT_FILTERS, category: ["FOOD"], sub_category: ["CAFE"] };
+    expect(applyCategorySelection(filters, ["FOOD", "TRANSPORT"], map)).toEqual({
+      category: ["FOOD", "TRANSPORT"],
+      sub_category: ["CAFE"],
+    });
+  });
+
+  it("대분류가 하나도 없으면 소분류도 비운다 (화면에서 풀 수 없는 필터가 남지 않게)", () => {
+    const filters = { ...DEFAULT_FILTERS, category: ["FOOD"], sub_category: ["CAFE", "MEAL"] };
+    expect(applyCategorySelection(filters, [], map)).toEqual({
+      category: [],
+      sub_category: [],
+    });
+  });
+
+  it("대분류 전체 해제도 같은 규칙으로 소분류를 비운다", () => {
+    const filters = { ...DEFAULT_FILTERS, category: ["FOOD", "TRANSPORT"], sub_category: ["CAFE", "BUS"] };
+    const next = toggleAllValues(filters.category, ["FOOD", "TRANSPORT"]);
+    expect(applyCategorySelection(filters, next, map)).toEqual({
+      category: [],
+      sub_category: [],
+    });
+  });
+
+  it("맵에 없는 대분류는 소분류를 하나도 살리지 않는다", () => {
+    const filters = { ...DEFAULT_FILTERS, category: ["FOOD"], sub_category: ["CAFE"] };
+    expect(applyCategorySelection(filters, ["UNKNOWN"], map).sub_category).toEqual([]);
   });
 });
