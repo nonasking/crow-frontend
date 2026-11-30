@@ -1,7 +1,15 @@
 "use client";
 
-import { DATE_PRESETS, getDatePresetRange } from "@/lib/expenseFilters";
+import { ReactNode } from "react";
+import {
+  DATE_PRESETS,
+  applyCategorySelection,
+  getDatePresetRange,
+  isAllSelected,
+  toggleAllValues,
+} from "@/lib/expenseFilters";
 import { useStore } from "@/store/useStore";
+import { OptionItem } from "@/types";
 
 function Chip({
   label,
@@ -26,11 +34,34 @@ function Chip({
   );
 }
 
-function Section({ title }: { title: string }) {
+function Section({ title, action }: { title: string; action?: ReactNode }) {
   return (
-    <div className="text-[9px] tracking-widest uppercase text-[#c0bbb4] font-mono pt-4 pb-2 border-t border-[#1a1a1e] mt-2">
-      {title}
+    <div className="flex items-center justify-between text-[9px] tracking-widest uppercase text-[#c0bbb4] font-mono pt-4 pb-2 border-t border-[#1a1a1e] mt-2">
+      <span>{title}</span>
+      {action}
     </div>
+  );
+}
+
+/** 섹션 제목 오른쪽의 전체 선택/해제 토글. 고를 칩이 없으면 그리지 않는다. */
+function SelectAllButton({
+  options,
+  selected,
+  onToggle,
+}: {
+  options: OptionItem[];
+  selected: string[];
+  onToggle: (values: string[]) => void;
+}) {
+  if (options.length === 0) return null;
+  const values = options.map((opt) => opt.value);
+  return (
+    <button
+      onClick={() => onToggle(values)}
+      className="text-[#666] hover:text-[#c9a96e] transition-colors"
+    >
+      {isAllSelected(selected, values) ? "전체 해제" : "전체 선택"}
+    </button>
   );
 }
 
@@ -54,18 +85,21 @@ export default function FilterPanel({ onClose }: { onClose?: () => void }) {
     setFilter(key, curr.includes(val) ? curr.filter((v) => v !== val) : [...curr, val]);
   };
 
+  const toggleAll = (
+    key: "sub_category" | "payment_method",
+    values: string[]
+  ) => {
+    setFilter(key, toggleAllValues(filters[key], values));
+  };
+
+  // 대분류가 바뀌면 새 대분류에 속하는 소분류만 남긴다 (대분류가 없으면 소분류도 비움)
+  const selectCategories = (next: string[]) => {
+    setFilters(applyCategorySelection(filters, next, categorySubcategoryMap));
+  };
+
   const toggleCategory = (val: string) => {
     const curr = filters.category;
-    const next = curr.includes(val) ? curr.filter((v) => v !== val) : [...curr, val];
-
-    // 새 카테고리 선택 기준으로 유효한 서브카테고리만 유지
-    const validSubs = next.length
-      ? filters.sub_category.filter((sub) =>
-          next.some((cat) => categorySubcategoryMap[cat]?.includes(sub))
-        )
-      : filters.sub_category;
-
-    setFilters({ category: next, sub_category: validSubs });
+    selectCategories(curr.includes(val) ? curr.filter((v) => v !== val) : [...curr, val]);
   };
 
   const visibleSubCategories = filters.category.length
@@ -146,7 +180,16 @@ export default function FilterPanel({ onClose }: { onClose?: () => void }) {
         </div>
 
         {/* Categories */}
-        <Section title="대분류" />
+        <Section
+          title="대분류"
+          action={
+            <SelectAllButton
+              options={categoryOptions}
+              selected={filters.category}
+              onToggle={(values) => selectCategories(toggleAllValues(filters.category, values))}
+            />
+          }
+        />
         <div className="flex flex-wrap gap-1.5">
           {categoryOptions.map((opt) => (
             <Chip
@@ -159,7 +202,16 @@ export default function FilterPanel({ onClose }: { onClose?: () => void }) {
         </div>
 
         {/* Sub Categories */}
-        <Section title="소분류" />
+        <Section
+          title="소분류"
+          action={
+            <SelectAllButton
+              options={visibleSubCategories}
+              selected={filters.sub_category}
+              onToggle={(values) => toggleAll("sub_category", values)}
+            />
+          }
+        />
         <div className="flex flex-wrap gap-1.5">
           {visibleSubCategories.length === 0 ? (
             <span className="text-[9px] text-[#2a2a2e] font-mono">
@@ -178,7 +230,16 @@ export default function FilterPanel({ onClose }: { onClose?: () => void }) {
         </div>
 
         {/* Payment methods */}
-        <Section title="결제방식" />
+        <Section
+          title="결제방식"
+          action={
+            <SelectAllButton
+              options={paymentMethodOptions}
+              selected={filters.payment_method}
+              onToggle={(values) => toggleAll("payment_method", values)}
+            />
+          }
+        />
         <div className="flex flex-wrap gap-1.5">
           {paymentMethodOptions.map((opt) => (
             <Chip

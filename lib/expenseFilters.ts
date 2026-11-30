@@ -1,4 +1,4 @@
-import { Filters, SortDir, SortKey } from "@/types";
+import { CategorySubcategoryMap, Filters, SortDir, SortKey } from "@/types";
 
 /** 오늘이 속한 달의 1일 ("YYYY-MM-01") */
 export function getFirstDayOfMonth(now: Date = new Date()): string {
@@ -117,6 +117,41 @@ export function applyDateFilter<K extends keyof Filters>(
   }
 
   return next;
+}
+
+/** 보이는 선택지가 하나 이상 있고, 그 전부가 골라져 있는가. 전체 선택 버튼의 상태를 정한다. */
+export function isAllSelected(selected: string[], values: string[]): boolean {
+  return values.length > 0 && values.every((v) => selected.includes(v));
+}
+
+/**
+ * 전체 선택 버튼을 눌렀을 때의 새 선택.
+ * 보이는 선택지가 이미 전부 골라져 있으면 그것들을 빼고, 아니면 빠진 것을 채운다.
+ * 보이는 선택지 밖의 기존 선택은 건드리지 않는다.
+ */
+export function toggleAllValues(selected: string[], values: string[]): string[] {
+  if (isAllSelected(selected, values)) {
+    return selected.filter((v) => !values.includes(v));
+  }
+  return [...selected, ...values.filter((v) => !selected.includes(v))];
+}
+
+/**
+ * 대분류 선택을 바꾸면서 소분류도 함께 정리한다.
+ * 새 대분류 어디에도 속하지 않는 소분류는 뺀다. 대분류가 하나도 없으면 소분류 칩이
+ * 보이지 않으므로 소분류 선택도 모두 비운다(화면에서 풀 수 없는 필터가 남지 않게).
+ */
+export function applyCategorySelection(
+  filters: Filters,
+  category: string[],
+  categorySubcategoryMap: CategorySubcategoryMap
+): Pick<Filters, "category" | "sub_category"> {
+  return {
+    category,
+    sub_category: filters.sub_category.filter((sub) =>
+      category.some((cat) => categorySubcategoryMap[cat]?.includes(sub))
+    ),
+  };
 }
 
 /** 필터만 담은 쿼리 파라미터(빈 값은 보내지 않는다). 목록과 차트 집계가 같은 조건을 쓰도록 공유한다. */
