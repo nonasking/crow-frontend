@@ -207,7 +207,11 @@ describe("createExpense / deleteExpenses", () => {
         amount: 0,
         memo: "",
       })
-    ).rejects.toThrow(/This field is required/);
+    ).rejects.toMatchObject({
+      name: "ApiError",
+      status: 400,
+      body: { amount: ["This field is required."] },
+    });
   });
 
   it("여러 건 삭제는 id마다 DELETE를 보내고 목록을 다시 읽는다", async () => {

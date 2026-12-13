@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useStore } from "@/store/useStore";
 import Combobox from "@/components/common/Combobox";
+import { formatApiError } from "@/lib/api/client";
 import { Expense, ExpenseCreatePayload, ExpenseUpdatePayload } from "@/types";
 
 type CreateMode = {
@@ -96,13 +97,7 @@ export default function ExpenseFormModal({ mode, expense, onClose }: Props) {
       }
       onClose();
     } catch (e) {
-      try {
-        const parsed = JSON.parse(String(e).replace("Error: ", ""));
-        const messages = Object.values(parsed).flat().join(" / ");
-        setError(messages as string);
-      } catch {
-        setError("오류가 발생했습니다.");
-      }
+      setError(formatApiError(e));
     } finally {
       setLoading(false);
     }

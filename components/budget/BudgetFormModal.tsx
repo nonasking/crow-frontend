@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useExpenseOptions, useBudgetMutations } from "@/lib/queries/budgetQueries";
+import { formatApiError } from "@/lib/api/client";
 import { Budget } from "@/types";
 
 type Props =
@@ -77,13 +78,7 @@ export default function BudgetFormModal({ mode, budget, onClose, year, month }: 
       }
       onClose();
     } catch (e) {
-      try {
-        const parsed = JSON.parse(String(e).replace("Error: ", ""));
-        const messages = Object.values(parsed).flat().join(" / ");
-        setError(messages as string);
-      } catch {
-        setError("오류가 발생했습니다.");
-      }
+      setError(formatApiError(e));
     } finally {
       setLoading(false);
     }

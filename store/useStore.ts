@@ -20,6 +20,7 @@ import {
   getInitialFilters,
   nextSortDir,
 } from "@/lib/expenseFilters";
+import { apiFetch } from "@/lib/api/client";
 
 export { DEFAULT_FILTERS };
 
@@ -134,17 +135,7 @@ export const useStore = create<Store>((set, get) => ({
   },
 
   createExpense: async (payload) => {
-    const res = await fetch("/api/expenses/expenses/", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
-
-    if (!res.ok) {
-      const data = await res.json();
-      throw new Error(JSON.stringify(data));
-    }
-
+    await apiFetch("/api/expenses/expenses/", { method: "POST", body: payload });
     await get().fetchExpenses();
   },
 
@@ -179,18 +170,7 @@ export const useStore = create<Store>((set, get) => ({
   },
 
   updateExpense: async (id, payload) => {
-    const res = await fetch(`/api/expenses/expenses/${id}/`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
-
-    if (!res.ok) {
-      const data = await res.json();
-      // 백엔드 validation 에러 메시지를 그대로 throw
-      throw new Error(JSON.stringify(data));
-    }
-
+    await apiFetch(`/api/expenses/expenses/${id}/`, { method: "PATCH", body: payload });
     await get().fetchExpenses();
   },
 
