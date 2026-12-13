@@ -6,6 +6,9 @@ import { useExpenseOptions } from "@/lib/queries/expenseQueries";
 import { Budget } from "@/types";
 import BudgetFormModal from "@/components/budget/BudgetFormModal";
 import DeleteToast from "@/components/table/DeleteToast";
+import LoadingIndicator from "@/components/common/LoadingIndicator";
+import Pagination from "@/components/common/Pagination";
+import { SelectBox, useRowSelection } from "@/components/common/RowSelection";
 
 type BudgetSortKey = "year" | "month" | "category" | "amount";
 
@@ -29,7 +32,6 @@ export default function BudgetTable({ year, month }: Props) {
   const [page, setPage] = useState(1);
   const [sortKey, setSortKey] = useState<BudgetSortKey>("year");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
-  const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
   const [editingBudget, setEditingBudget] = useState<Budget | null>(null);
   const [showCreateModal, setShowCreateModal] = useState(false);
 
@@ -40,6 +42,7 @@ export default function BudgetTable({ year, month }: Props) {
   const mutations = useBudgetMutations(year, month);
 
   const budgets = data?.results ?? [];
+  const selection = useRowSelection(budgets.map((b) => b.id));
   const totalCount = data?.count ?? 0;
   const pageSize = 20;
   const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
@@ -61,50 +64,14 @@ export default function BudgetTable({ year, month }: Props) {
     }
   };
 
-  const toggleSelect = (id: number, e: React.MouseEvent) => {
-    e.stopPropagation();
-    setSelectedIds((prev) => {
-      const next = new Set(prev);
-      next.has(id) ? next.delete(id) : next.add(id);
-      return next;
-    });
-  };
-
-  const toggleSelectAll = () => {
-    if (selectedIds.size === budgets.length && budgets.length > 0) {
-      setSelectedIds(new Set());
-    } else {
-      setSelectedIds(new Set(budgets.map((b) => b.id)));
-    }
-  };
-
   const handleDelete = async () => {
-    await mutations.remove.mutateAsync(Array.from(selectedIds));
+    await mutations.remove.mutateAsync(Array.from(selection.selected));
   };
-
-  const handleDismiss = () => {
-    setSelectedIds(new Set());
-  };
-
-  const showToast = selectedIds.size > 0;
 
   if (isLoading) {
     return (
       <div className="flex-1 flex items-center justify-center">
-        <div className="text-center">
-          <div className="text-[#222] text-[9px] font-mono tracking-widest uppercase mb-4">
-            Loading
-          </div>
-          <div className="flex gap-1 justify-center">
-            {[0, 1, 2].map((i) => (
-              <div
-                key={i}
-                className="w-1 h-4 bg-[#c9a96e] opacity-40 animate-pulse"
-                style={{ animationDelay: `${i * 0.15}s` }}
-              />
-            ))}
-          </div>
-        </div>
+        <LoadingIndicator label="Loading" />
       </div>
     );
   }
@@ -136,17 +103,8 @@ export default function BudgetTable({ year, month }: Props) {
               <tr>
                 {/* 전체 선택 체크박스 */}
                 <th className="px-4 py-3 border-b border-[#1a1a1e] w-8">
-                  <button
-                    onClick={toggleSelectAll}
-                    className={`w-3.5 h-3.5 border flex items-center justify-center transition-colors ${
-                      budgets.length > 0 && selectedIds.size === budgets.length
-                        ? "border-[#555] bg-[#555]"
-                        : "border-[#333] bg-transparent hover:border-[#555]"
-                    }`}
-                  >
-                    {budgets.length > 0 && selectedIds.size === budgets.length && (
-                      <span className="text-[#0e0e10] text-[8px] leading-none">✓</span>
-                    )}
+                  <button onClick={selection.toggleAll} className="block" aria-label="전체 선택">
+                    <SelectBox checked={selection.allSelected} />
                   </button>
                 </th>
                 {COLUMNS.map((col) => {
@@ -189,7 +147,7 @@ export default function BudgetTable({ year, month }: Props) {
                 </tr>
               ) : (
                 budgets.map((b) => {
-                  const isSelected = selectedIds.has(b.id);
+                  const isSelected = selection.selected.has(b.id);
                   return (
                     <tr
                       key={b.id}
@@ -202,19 +160,12 @@ export default function BudgetTable({ year, month }: Props) {
                     >
                       <td
                         className="px-4 py-2.5 w-8"
-                        onClick={(ev) => toggleSelect(b.id, ev)}
+                        onClick={(ev) => {
+                          ev.stopPropagation();
+                          selection.toggle(b.id);
+                        }}
                       >
-                        <div
-                          className={`w-3.5 h-3.5 border flex items-center justify-center transition-colors ${
-                            isSelected
-                              ? "border-[#555] bg-[#555]"
-                              : "border-[#333] bg-transparent hover:border-[#555]"
-                          }`}
-                        >
-                          {isSelected && (
-                            <span className="text-[#0e0e10] text-[8px] leading-none">✓</span>
-                          )}
-                        </div>
+                        <SelectBox checked={isSelected} />
                       </td>
                       <td className="px-4 py-2.5 font-mono text-[#444] tabular-nums">
                         {b.year}
@@ -245,45 +196,12 @@ export default function BudgetTable({ year, month }: Props) {
           </table>
         </div>
 
-        {/* Pagination */}
-        <div className="flex items-center justify-between border-t border-[#1a1a1e] px-4 py-3 flex-shrink-0">
-          <span className="text-[9px] font-mono text-[#c0bbb4] tabular-nums">
-            {totalCount.toLocaleString()}건
-          </span>
-          <div className="flex items-center gap-1">
-            <button
-              onClick={() => setPage(1)}
-              disabled={page === 1}
-              className="text-[9px] font-mono px-2 py-1 border border-[#1a1a1e] text-[#c0bbb4] hover:border-[#2a2a2e] hover:text-[#555] disabled:opacity-20 disabled:cursor-not-allowed transition-colors"
-            >
-              «
-            </button>
-            <button
-              onClick={() => setPage(page - 1)}
-              disabled={page === 1}
-              className="text-[9px] font-mono px-3 py-1 border border-[#1a1a1e] text-[#c0bbb4] hover:border-[#2a2a2e] hover:text-[#555] disabled:opacity-20 disabled:cursor-not-allowed transition-colors"
-            >
-              PREV
-            </button>
-            <span className="text-[9px] font-mono text-[#c0bbb4] tabular-nums px-3">
-              {page} / {totalPages}
-            </span>
-            <button
-              onClick={() => setPage(page + 1)}
-              disabled={page === totalPages}
-              className="text-[9px] font-mono px-3 py-1 border border-[#1a1a1e] text-[#c0bbb4] hover:border-[#2a2a2e] hover:text-[#555] disabled:opacity-20 disabled:cursor-not-allowed transition-colors"
-            >
-              NEXT
-            </button>
-            <button
-              onClick={() => setPage(totalPages)}
-              disabled={page === totalPages}
-              className="text-[9px] font-mono px-2 py-1 border border-[#1a1a1e] text-[#c0bbb4] hover:border-[#2a2a2e] hover:text-[#555] disabled:opacity-20 disabled:cursor-not-allowed transition-colors"
-            >
-              »
-            </button>
-          </div>
-        </div>
+        <Pagination
+          page={page}
+          totalPages={totalPages}
+          onPageChange={setPage}
+          summary={`${totalCount.toLocaleString()}건`}
+        />
       </div>
 
       {editingBudget && (
@@ -305,11 +223,11 @@ export default function BudgetTable({ year, month }: Props) {
         />
       )}
 
-      {showToast && (
+      {selection.selected.size > 0 && (
         <DeleteToast
-          selectedCount={selectedIds.size}
+          selectedCount={selection.selected.size}
           onDelete={handleDelete}
-          onDismiss={handleDismiss}
+          onDismiss={selection.clear}
         />
       )}
     </>

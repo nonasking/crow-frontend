@@ -7,8 +7,6 @@ import {
   nextSortDir,
 } from "@/lib/expenseFilters";
 
-export { DEFAULT_FILTERS };
-
 // 검색어는 입력창에는 바로 반영하되, 조회는 타이핑이 멈춘 뒤 한 번만 한다.
 export const SEARCH_DEBOUNCE_MS = 300;
 let searchTimer: ReturnType<typeof setTimeout> | undefined;
