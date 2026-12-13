@@ -90,11 +90,24 @@ export type BudgetCreatePayload = {
 
 export type BudgetUpdatePayload = Partial<BudgetCreatePayload>;
 
-export type BudgetListResponse = {
+/** DRF PageNumberPagination 응답 */
+export type Paginated<T> = {
   count: number;
   next: string | null;
   previous: string | null;
-  results: Budget[];
+  results: T[];
+};
+
+export type ExpenseListResponse = Paginated<Expense>;
+
+export type BudgetListResponse = Paginated<Budget>;
+
+/** GET /expenses/expenses/options/ — 분류·결제방식 선택지 */
+export type ExpenseOptions = {
+  categories: OptionItem[];
+  sub_categories: OptionItem[];
+  payment_methods: OptionItem[];
+  category_subcategory_map: CategorySubcategoryMap;
 };
 
 export type BudgetFilters = {

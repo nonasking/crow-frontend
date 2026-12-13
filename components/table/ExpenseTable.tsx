@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { useStore } from "@/store/useStore";
-import { Expense, ExpenseCreatePayload, SortKey } from "@/types";
+import { useExpenseList, useExpenseMutations, useOptionLists } from "@/lib/queries/expenseQueries";
+import { Expense, SortKey } from "@/types";
 import EditExpenseModal from "@/components/table/EditExpenseModal";
 import ExpenseFormModal from "@/components/table/ExpenseFormModal";
 import DeleteToast from "@/components/table/DeleteToast";
@@ -18,34 +19,25 @@ const COLUMNS: { key: SortKey; label: string; align?: "right" }[] = [
 ];
 
 export default function ExpenseTable() {
-  const {
-    expenses,
-    pagination,
-    page,
-    pageSize,
-    sortKey,
-    sortDir,
-    setSort,
-    setPage,
-    categoryOptions,
-    subCategoryOptions,
-    deleteExpenses,
-    createExpense,
-  } = useStore();
+  const { page, pageSize, sortKey, sortDir, setSort, setPage } = useStore();
+  const { data } = useExpenseList();
+  const { remove } = useExpenseMutations();
+  const { categoryOptions, subCategoryOptions } = useOptionLists();
+  const expenses = data?.results ?? [];
+  const totalCount = data?.count ?? 0;
 
   const [editingExpense, setEditingExpense] = useState<Expense | null>(null);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
-  const [deletedExpenses, setDeletedExpenses] = useState<Expense[] | null>(null);
 
   const categoryLabel = (value: string) =>
     categoryOptions.find((o) => o.value === value)?.label ?? value;
   const subCategoryLabel = (value: string) =>
     subCategoryOptions.find((o) => o.value === value)?.label ?? value;
 
-  const totalPages = Math.max(1, Math.ceil(pagination.count / pageSize));
+  const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
   const rangeStart = ((page - 1) * pageSize + 1).toLocaleString();
-  const rangeEnd = Math.min(page * pageSize, pagination.count).toLocaleString();
+  const rangeEnd = Math.min(page * pageSize, totalCount).toLocaleString();
 
   const toggleSelect = (id: number, e: React.MouseEvent) => {
     e.stopPropagation();
@@ -65,12 +57,11 @@ export default function ExpenseTable() {
   };
 
   const handleDelete = async () => {
-    await deleteExpenses(Array.from(selectedIds));
+    await remove.mutateAsync(Array.from(selectedIds));
   };
 
   const handleDismiss = () => {
     setSelectedIds(new Set());
-    setDeletedExpenses(null);
   };
 
   const showToast = selectedIds.size > 0;
@@ -203,7 +194,7 @@ export default function ExpenseTable() {
         {/* Pagination */}
         <div className="flex items-center justify-between border-t border-[#1a1a1e] px-4 py-3 flex-shrink-0">
           <span className="text-[9px] font-mono text-[#c0bbb4] tabular-nums">
-            {rangeStart}–{rangeEnd} / {pagination.count.toLocaleString()}건
+            {rangeStart}–{rangeEnd} / {totalCount.toLocaleString()}건
           </span>
           <div className="flex items-center gap-1">
             <button

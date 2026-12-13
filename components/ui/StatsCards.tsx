@@ -1,18 +1,21 @@
 "use client";
 
 import { useStore } from "@/store/useStore";
+import { useExpenseList, useExpenseSummary } from "@/lib/queries/expenseQueries";
 import { formatKRWFull } from "@/lib/chartUtils";
 
 
 export default function StatsCards() {
-  const { budgetSummary, pagination, filters } = useStore();
+  const filters = useStore((s) => s.queryFilters);
+  const { data: budgetSummary } = useExpenseSummary();
+  const { data: list } = useExpenseList();
   const spansMonths =
     !!filters.spent_at_after &&
     !!filters.spent_at_before &&
     filters.spent_at_after.slice(0, 7) !== filters.spent_at_before.slice(0, 7);
 
   const total = budgetSummary?.total_spent ?? 0;
-  const count = budgetSummary?.count ?? pagination.count;
+  const count = budgetSummary?.count ?? list?.count ?? 0;
   const dailyBudget = budgetSummary?.daily_budget ?? null;
 
   const remaining = dailyBudget != null ? dailyBudget - total : null;

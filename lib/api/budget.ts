@@ -25,12 +25,3 @@ export function updateBudget(id: number, payload: BudgetUpdatePayload): Promise<
 export function deleteBudget(id: number): Promise<void> {
   return apiFetch(`/api/expenses/budget/${id}/`, { method: "DELETE" });
 }
-
-export function fetchExpenseOptions(): Promise<{
-  categories: { value: string; label: string }[];
-  sub_categories: { value: string; label: string }[];
-  payment_methods: { value: string; label: string }[];
-  category_subcategory_map: Record<string, string[]>;
-}> {
-  return apiFetch("/api/expenses/expenses/options/");
-}

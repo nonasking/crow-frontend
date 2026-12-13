@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { useStore } from "@/store/useStore";
+import { useExpenseList } from "@/lib/queries/expenseQueries";
 import { useAuthStore } from "@/store/useAuthStore";
 import FilterPanel from "@/components/filters/FilterPanel";
 import ExpenseTable from "@/components/table/ExpenseTable";
@@ -12,16 +12,12 @@ import CategoryPieChart from "@/components/charts/CategoryPieChart";
 import MonthlyBarChart from "@/components/charts/MonthlyBarChart";
 
 export default function Home() {
-  const { fetchExpenses, fetchFilterOptions, loading, error } = useStore();
+  // 목록·요약·차트·선택지는 각 컴포넌트의 쿼리가 알아서 불러온다. 여기서는 목록 상태만 본다.
+  const { isPending: loading, error } = useExpenseList();
   const { user, logout } = useAuthStore();
   const router = useRouter();
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [view, setView] = useState<"table" | "charts">("table");
-
-  useEffect(() => {
-    fetchExpenses();
-    fetchFilterOptions();
-  }, []);
 
   const handleLogout = async () => {
     await logout();
@@ -134,7 +130,7 @@ export default function Home() {
             </div>
           ) : error ? (
             <div className="flex-1 flex items-center justify-center text-[#553333] text-xs font-mono">
-              백엔드 연결 오류: {error}
+              백엔드 연결 오류: {error.message}
             </div>
           ) : view === "table" ? (
             <div className="flex-1 min-h-0 flex flex-col overflow-hidden">

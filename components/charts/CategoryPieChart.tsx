@@ -9,7 +9,7 @@ import {
   Legend,
 } from "recharts";
 import type { TooltipContentProps } from "recharts";
-import { useStore } from "@/store/useStore";
+import { useExpenseBreakdown } from "@/lib/queries/expenseQueries";
 import { getColor, formatKRWFull, toPieData, type PieEntry } from "@/lib/chartUtils";
 
 type Entry = PieEntry;
@@ -44,7 +44,7 @@ const CustomLegend = ({ payload }: { payload?: readonly LegendItem[] }) => (
 
 export default function CategoryPieChart() {
   // 현재 페이지(20건)가 아니라 필터에 맞는 전체 지출을 서버에서 집계한 값을 쓴다.
-  const { breakdown, breakdownError } = useStore();
+  const { data: breakdown = null, isError: breakdownError } = useExpenseBreakdown();
   const { data, excluded } = toPieData(breakdown);
 
   if (breakdownError) {

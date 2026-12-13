@@ -9,6 +9,7 @@ import {
   toggleAllValues,
 } from "@/lib/expenseFilters";
 import { useStore } from "@/store/useStore";
+import { useOptionLists } from "@/lib/queries/expenseQueries";
 import { OptionItem } from "@/types";
 
 function Chip({
@@ -65,17 +66,10 @@ function SelectAllButton({
   );
 }
 
-export default function FilterPanel({ onClose }: { onClose?: () => void }) {
-  const {
-    filters,
-    setFilter,
-    setFilters,
-    resetFilters,
-    categoryOptions,
-    subCategoryOptions,
-    paymentMethodOptions,
-    categorySubcategoryMap,
-  } = useStore();
+export default function FilterPanel() {
+  const { filters, setFilter, setFilters, resetFilters } = useStore();
+  const { categoryOptions, subCategoryOptions, paymentMethodOptions, categorySubcategoryMap } =
+    useOptionLists();
 
   const toggleMulti = (
     key: "sub_category" | "payment_method",

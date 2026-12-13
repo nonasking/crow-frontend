@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { useBudgets, useExpenseOptions, useBudgetMutations } from "@/lib/queries/budgetQueries";
+import { useBudgets, useBudgetMutations } from "@/lib/queries/budgetQueries";
+import { useExpenseOptions } from "@/lib/queries/expenseQueries";
 import { Budget } from "@/types";
 import BudgetFormModal from "@/components/budget/BudgetFormModal";
 import DeleteToast from "@/components/table/DeleteToast";
@@ -36,7 +37,7 @@ export default function BudgetTable({ year, month }: Props) {
 
   const { data, isLoading, isError } = useBudgets(year, month, page, ordering);
   const { data: options } = useExpenseOptions();
-  const mutations = useBudgetMutations(year, month, page);
+  const mutations = useBudgetMutations(year, month);
 
   const budgets = data?.results ?? [];
   const totalCount = data?.count ?? 0;

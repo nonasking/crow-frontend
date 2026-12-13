@@ -4,8 +4,8 @@ import {
   createBudget,
   updateBudget,
   deleteBudget,
-  fetchExpenseOptions,
 } from "@/lib/api/budget";
+import { expenseKeys } from "@/lib/queries/expenseQueries";
 import { BudgetCreatePayload, BudgetUpdatePayload } from "@/types";
 
 export function useBudgets(year: number, month: number, page: number = 1, ordering?: string) {
@@ -15,19 +15,15 @@ export function useBudgets(year: number, month: number, page: number = 1, orderi
   });
 }
 
-export function useExpenseOptions() {
-  return useQuery({
-    queryKey: ["expense-options"],
-    queryFn: fetchExpenseOptions,
-    staleTime: Infinity,
-  });
-}
-
-export function useBudgetMutations(year: number, month: number, page: number) {
+export function useBudgetMutations(year: number, month: number) {
   const queryClient = useQueryClient();
 
   const invalidate = () =>
-    queryClient.invalidateQueries({ queryKey: ["budgets", year, month] });
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["budgets", year, month] }),
+      // 지출 화면 상단 카드의 예산·일할 예산도 예산에서 나온다.
+      queryClient.invalidateQueries({ queryKey: expenseKeys.summaries() }),
+    ]);
 
   const create = useMutation({
     mutationFn: (payload: BudgetCreatePayload) => createBudget(payload),
