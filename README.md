@@ -18,7 +18,7 @@ Personal expense tracking app built with Next.js. Connects to [crow-backend](../
 | Framework | Next.js 16 (App Router) |
 | UI | React 19 + Tailwind CSS v4 |
 | Language | TypeScript 5 |
-| State | Zustand v5 (expenses, auth) + TanStack React Query v5 (budget) |
+| State | TanStack React Query v5 (expense and budget data) + Zustand v5 (expense filters/sort/page, auth) |
 | Charts | Recharts v3 |
 | Font | Geist (sans + mono) |
 | Compiler | React Compiler (babel plugin) |
@@ -35,7 +35,7 @@ The browser never talks to crow-backend directly and never sees a JWT. Every req
 flowchart TB
     subgraph browser["Browser"]
         pages["App Router pages<br/>/ (dashboard) · /budget · /login"]
-        rq["React Query<br/>budget queries"]
+        rq["React Query<br/>expense · budget queries"]
         zs["Zustand<br/>useStore · useAuthStore"]
         pages --> rq
         pages --> zs
@@ -130,10 +130,14 @@ The suite covers the pure logic behind the app rather than rendered markup:
 |---|---|
 | `lib/__tests__/proxy.test.ts` | Proxy internals — the `NO_AUTH_PATHS` allowlist, `Authorization` header injection, backend URL building, and the error paths (upstream status passthrough, `204`, `502` when the backend is unreachable), plus the one-shot access refresh on `401` (body replayed, cookie callback, no refresh for login or without a refresh token, no loop) with `fetch` mocked |
 | `lib/__tests__/expenseFilters.test.ts` | Filter/query logic — date-range correction, quick date presets (today, this week Mon–Sun across month/year ends, this month, last month), select-all toggling for category/subcategory/payment-method chips, dropping subcategories that no longer belong to the selected categories (all of them once no category is left), query-string building, sort direction toggling |
-| `store/__tests__/useStore.test.ts` | Zustand expense store — fetch/error state, pagination and sort transitions, filter resets, delete fan-out and partial-failure reporting, stale responses ignored, search debounce, batched filter updates, chart breakdown fetched with the list's filters (no page/ordering) |
+| `store/__tests__/useStore.test.ts` | Expense query state — pagination and sort transitions, filter resets, search debounce (the input updates at once, the query and page only after typing stops; a reset cancels a pending search), batched filter updates |
+| `lib/__tests__/expensesApi.test.ts` | Expense API calls — list/summary/breakdown query strings (the summary sends every list filter plus the budget year/month, the breakdown drops page/ordering), `ApiError` on a failed create, per-id delete fan-out and partial-failure reporting |
+| `lib/__tests__/expenseQueries.test.ts` | React Query keys — an expense change invalidates the list, summary and charts (not the choice lists), a budget change invalidates only the summaries, and different filters/page/sort give different keys |
+| `lib/__tests__/apiClient.test.ts` | `apiFetch` / `ApiError` / `formatApiError` — JSON body and headers, `204`, error status and body kept on the thrown error (including non-JSON bodies), and server validation messages flattened for display |
+| `lib/__tests__/comboboxFilter.test.ts` | Combobox matching — prefix matches before substring matches, label or value (case-insensitive), exact-match lookup |
 | `lib/__tests__/chartUtils.test.ts` | Chart color cycling and KRW formatters |
 
-The proxy and filter logic used to live inline in the route handler and the store. They were extracted into `lib/proxy.ts` and `lib/expenseFilters.ts` so they can be tested without booting Next.js; the route handler and store are thin callers of those helpers.
+The proxy and filter logic used to live inline in the route handler and the store. They were extracted into `lib/proxy.ts` and `lib/expenseFilters.ts` so they can be tested without booting Next.js; the route handler and query hooks are thin callers of those helpers.
 
 ---
 
@@ -154,18 +158,23 @@ crow-frontend/
 │   └── globals.css
 ├── components/
 │   ├── auth/AuthGuard.tsx       # Route protection wrapper
+│   ├── layout/AppHeader.tsx     # Shared top bar: logo, page tabs, user, logout
+│   ├── common/
+│   │   ├── Combobox.tsx
+│   │   ├── LoadingIndicator.tsx
+│   │   ├── Pagination.tsx
+│   │   └── RowSelection.tsx     # Row selection hook + checkbox
 │   ├── charts/
 │   │   ├── CategoryPieChart.tsx
 │   │   └── MonthlyBarChart.tsx
 │   ├── filters/FilterPanel.tsx  # Sidebar filter controls
 │   ├── table/
 │   │   ├── ExpenseTable.tsx     # Main data table
-│   │   ├── ExpenseFormModal.tsx # Create expense modal
-│   │   ├── EditExpenseModal.tsx # Edit expense modal
+│   │   ├── ExpenseFormModal.tsx # Create / edit expense modal
 │   │   └── DeleteToast.tsx      # Delete confirmation
 │   └── ui/StatsCards.tsx        # Summary stats bar
 ├── store/
-│   ├── useStore.ts              # Expense data, filters, pagination, sorting
+│   ├── useStore.ts              # Expense filters, pagination, sorting (query state only)
 │   ├── useAuthStore.ts          # Auth state, login/logout
 │   └── __tests__/               # Store transition tests
 ├── types/index.ts               # Shared TypeScript types
@@ -173,7 +182,10 @@ crow-frontend/
 │   ├── proxy.ts                 # Proxy logic: auth allowlist, header injection, fallbacks
 │   ├── expenseFilters.ts        # Date-range correction, date presets, select-all, query-string building, sorting
 │   ├── chartUtils.ts            # Chart colors and KRW formatters
+│   ├── api/client.ts            # apiFetch + ApiError (status and body kept for the UI)
+│   ├── api/expenses.ts          # Expense API calls
 │   ├── api/budget.ts            # Budget API calls
+│   ├── queries/expenseQueries.ts # React Query hooks for expenses (list, summary, breakdown, options, mutations)
 │   ├── queries/budgetQueries.ts # React Query hooks for budgets
 │   └── __tests__/               # Unit tests for the above
 ├── vitest.config.ts
@@ -209,12 +221,16 @@ Browser → POST /api/auth/logout/        (proxy)
 
 ### State management
 
-| Store | Responsibilities |
+Server data lives in React Query; Zustand holds only what the user is looking at.
+
+| Where | Responsibilities |
 |---|---|
-| `useStore` | Expenses list, CRUD actions, filters, pagination, sorting, budget summary |
+| `lib/queries/expenseQueries.ts` | Expense list, summary, chart breakdown and choice lists, keyed by the current filters/sort/page. Create, update and delete invalidate every `["expenses"]` query (the choice lists use a separate key) |
+| `lib/queries/budgetQueries.ts` | Budget list and mutations. A budget change also invalidates the expense summaries, since they show the budget |
+| `useStore` | Expense filters, pagination, sorting |
 | `useAuthStore` | Current user, `login()`, `logout()`, `fetchMe()` (session restore on page load) |
 
-Filters default to the current month's date range on initial load. Changing any filter triggers an immediate re-fetch.
+Filters default to the current month's date range on initial load. Changing a filter changes the query keys, so the list, summary and charts re-fetch with the same conditions; a response for an older key never overwrites a newer one. Search input is debounced (300 ms) before it reaches the query.
 
 ---
 
