@@ -3,7 +3,7 @@ import {
   DEFAULT_FILTERS,
   applyCategorySelection,
   applyDateFilter,
-  buildBudgetSummaryParams,
+  buildSummaryParams,
   buildFilterParams,
   buildQueryParams,
   getDatePresetRange,
@@ -167,9 +167,9 @@ describe("buildQueryParams", () => {
   });
 });
 
-describe("buildBudgetSummaryParams", () => {
+describe("buildSummaryParams", () => {
   it("시작일에서 기준 연/월을 뽑는다", () => {
-    const params = new URLSearchParams(buildBudgetSummaryParams(base));
+    const params = new URLSearchParams(buildSummaryParams(base));
     expect(params.get("year")).toBe("2026");
     expect(params.get("month")).toBe("3");
     expect(params.get("spent_at_before")).toBe("2026-03-31");
@@ -177,7 +177,7 @@ describe("buildBudgetSummaryParams", () => {
 
   it("시작일이 없으면 오늘을 기준으로 한다", () => {
     const params = new URLSearchParams(
-      buildBudgetSummaryParams(DEFAULT_FILTERS, new Date(2026, 10, 5))
+      buildSummaryParams(DEFAULT_FILTERS, new Date(2026, 10, 5))
     );
     expect(params.get("year")).toBe("2026");
     expect(params.get("month")).toBe("11");
@@ -186,7 +186,7 @@ describe("buildBudgetSummaryParams", () => {
 
   it("소분류를 고르면 대분류와 함께 보낸다", () => {
     const params = new URLSearchParams(
-      buildBudgetSummaryParams({
+      buildSummaryParams({
         ...base,
         category: ["ALLOWANCE"],
         sub_category: ["ALLOWANCE_MS", "ALLOWANCE_MK"],
@@ -194,6 +194,24 @@ describe("buildBudgetSummaryParams", () => {
     );
     expect(params.get("category")).toBe("ALLOWANCE");
     expect(params.get("sub_category")).toBe("ALLOWANCE_MS,ALLOWANCE_MK");
+  });
+
+  it("결제방식·금액·검색도 목록과 같이 보낸다 (합계가 표·차트와 어긋나지 않게)", () => {
+    const filters = {
+      ...base,
+      payment_method: ["WOORI"],
+      amount_min: "1000",
+      amount_max: "50000",
+      search: "스타벅스",
+    };
+    const summary = new URLSearchParams(buildSummaryParams(filters));
+    const list = buildFilterParams(filters);
+
+    for (const [key, value] of list) {
+      expect(summary.get(key)).toBe(value);
+    }
+    expect(summary.get("payment_method")).toBe("WOORI");
+    expect(summary.get("search")).toBe("스타벅스");
   });
 });
 

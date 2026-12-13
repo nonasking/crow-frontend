@@ -14,9 +14,9 @@ import {
 import {
   DEFAULT_FILTERS,
   applyDateFilter,
-  buildBudgetSummaryParams,
   buildFilterParams,
   buildQueryParams,
+  buildSummaryParams,
   getInitialFilters,
   nextSortDir,
 } from "@/lib/expenseFilters";
@@ -123,7 +123,7 @@ export const useStore = create<Store>((set, get) => ({
     const requestId = ++latestSummaryRequest;
     try {
       const { filters } = get();
-      const query = buildBudgetSummaryParams(filters);
+      const query = buildSummaryParams(filters);
 
       const res = await fetch(`/api/expenses/expenses/summary/?${query}`);
       if (!res.ok) return;
