@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { useStore } from "@/store/useStore";
+import { useExpenseMutations, useOptionLists } from "@/lib/queries/expenseQueries";
 import Combobox from "@/components/common/Combobox";
+import { formatApiError } from "@/lib/api/client";
 import { Expense, ExpenseCreatePayload, ExpenseUpdatePayload } from "@/types";
 
 type CreateMode = {
@@ -35,14 +36,9 @@ const DEFAULT_FORM: ExpenseCreatePayload = {
 };
 
 export default function ExpenseFormModal({ mode, expense, onClose }: Props) {
-  const {
-    createExpense,
-    updateExpense,
-    categoryOptions,
-    subCategoryOptions,
-    paymentMethodOptions,
-    categorySubcategoryMap,
-  } = useStore();
+  const { create, update } = useExpenseMutations();
+  const { categoryOptions, subCategoryOptions, paymentMethodOptions, categorySubcategoryMap } =
+    useOptionLists();
 
   const [form, setForm] = useState<ExpenseCreatePayload>(
     mode === "edit"
@@ -90,19 +86,13 @@ export default function ExpenseFormModal({ mode, expense, onClose }: Props) {
     setLoading(true);
     try {
       if (mode === "edit") {
-        await updateExpense(expense.id, form as ExpenseUpdatePayload);
+        await update.mutateAsync({ id: expense.id, payload: form as ExpenseUpdatePayload });
       } else {
-        await createExpense(form);
+        await create.mutateAsync(form);
       }
       onClose();
     } catch (e) {
-      try {
-        const parsed = JSON.parse(String(e).replace("Error: ", ""));
-        const messages = Object.values(parsed).flat().join(" / ");
-        setError(messages as string);
-      } catch {
-        setError("오류가 발생했습니다.");
-      }
+      setError(formatApiError(e));
     } finally {
       setLoading(false);
     }

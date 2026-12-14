@@ -1,6 +1,7 @@
 "use client";
 
-import { useBudgets, useExpenseOptions } from "@/lib/queries/budgetQueries";
+import { useBudgets } from "@/lib/queries/budgetQueries";
+import { useExpenseOptions } from "@/lib/queries/expenseQueries";
 import { formatKRWFull } from "@/lib/chartUtils";
 
 type Props = {

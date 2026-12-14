@@ -2,10 +2,12 @@
 
 import { useState } from "react";
 import { useStore } from "@/store/useStore";
-import { Expense, ExpenseCreatePayload, SortKey } from "@/types";
-import EditExpenseModal from "@/components/table/EditExpenseModal";
+import { useExpenseList, useExpenseMutations, useOptionLists } from "@/lib/queries/expenseQueries";
+import { Expense, SortKey } from "@/types";
 import ExpenseFormModal from "@/components/table/ExpenseFormModal";
 import DeleteToast from "@/components/table/DeleteToast";
+import Pagination from "@/components/common/Pagination";
+import { SelectBox, useRowSelection } from "@/components/common/RowSelection";
 
 const COLUMNS: { key: SortKey; label: string; align?: "right" }[] = [
   { key: "spent_at", label: "날짜" },
@@ -18,62 +20,29 @@ const COLUMNS: { key: SortKey; label: string; align?: "right" }[] = [
 ];
 
 export default function ExpenseTable() {
-  const {
-    expenses,
-    pagination,
-    page,
-    pageSize,
-    sortKey,
-    sortDir,
-    setSort,
-    setPage,
-    categoryOptions,
-    subCategoryOptions,
-    deleteExpenses,
-    createExpense,
-  } = useStore();
+  const { page, pageSize, sortKey, sortDir, setSort, setPage } = useStore();
+  const { data } = useExpenseList();
+  const { remove } = useExpenseMutations();
+  const { categoryOptions, subCategoryOptions } = useOptionLists();
+  const expenses = data?.results ?? [];
+  const totalCount = data?.count ?? 0;
 
   const [editingExpense, setEditingExpense] = useState<Expense | null>(null);
   const [showCreateModal, setShowCreateModal] = useState(false);
-  const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
-  const [deletedExpenses, setDeletedExpenses] = useState<Expense[] | null>(null);
+  const selection = useRowSelection(expenses.map((e) => e.id));
 
   const categoryLabel = (value: string) =>
     categoryOptions.find((o) => o.value === value)?.label ?? value;
   const subCategoryLabel = (value: string) =>
     subCategoryOptions.find((o) => o.value === value)?.label ?? value;
 
-  const totalPages = Math.max(1, Math.ceil(pagination.count / pageSize));
+  const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
   const rangeStart = ((page - 1) * pageSize + 1).toLocaleString();
-  const rangeEnd = Math.min(page * pageSize, pagination.count).toLocaleString();
-
-  const toggleSelect = (id: number, e: React.MouseEvent) => {
-    e.stopPropagation();
-    setSelectedIds((prev) => {
-      const next = new Set(prev);
-      next.has(id) ? next.delete(id) : next.add(id);
-      return next;
-    });
-  };
-
-  const toggleSelectAll = () => {
-    if (selectedIds.size === expenses.length) {
-      setSelectedIds(new Set());
-    } else {
-      setSelectedIds(new Set(expenses.map((e) => e.id)));
-    }
-  };
+  const rangeEnd = Math.min(page * pageSize, totalCount).toLocaleString();
 
   const handleDelete = async () => {
-    await deleteExpenses(Array.from(selectedIds));
+    await remove.mutateAsync(Array.from(selection.selected));
   };
-
-  const handleDismiss = () => {
-    setSelectedIds(new Set());
-    setDeletedExpenses(null);
-  };
-
-  const showToast = selectedIds.size > 0;
 
   return (
     <>
@@ -94,17 +63,8 @@ export default function ExpenseTable() {
               <tr>
                 {/* 전체 선택 체크박스 */}
                 <th className="px-4 py-3 border-b border-[#1a1a1e] w-8">
-                  <button
-                    onClick={toggleSelectAll}
-                    className={`w-3.5 h-3.5 border flex items-center justify-center transition-colors ${
-                      expenses.length > 0 && selectedIds.size === expenses.length
-                        ? "border-[#555] bg-[#555]"
-                        : "border-[#333] bg-transparent hover:border-[#555]"
-                    }`}
-                  >
-                    {expenses.length > 0 && selectedIds.size === expenses.length && (
-                      <span className="text-[#0e0e10] text-[8px] leading-none">✓</span>
-                    )}
+                  <button onClick={selection.toggleAll} className="block" aria-label="전체 선택">
+                    <SelectBox checked={selection.allSelected} />
                   </button>
                 </th>
                 {COLUMNS.map((col) => (
@@ -141,7 +101,7 @@ export default function ExpenseTable() {
                 </tr>
               ) : (
                 expenses.map((e) => {
-                  const isSelected = selectedIds.has(e.id);
+                  const isSelected = selection.selected.has(e.id);
                   return (
                     <tr
                       key={e.id}
@@ -154,19 +114,12 @@ export default function ExpenseTable() {
                     >
                       <td
                         className="px-4 py-2.5 w-8"
-                        onClick={(ev) => toggleSelect(e.id, ev)}
+                        onClick={(ev) => {
+                          ev.stopPropagation();
+                          selection.toggle(e.id);
+                        }}
                       >
-                        <div
-                          className={`w-3.5 h-3.5 border flex items-center justify-center transition-colors ${
-                            isSelected
-                              ? "border-[#555] bg-[#555]"
-                              : "border-[#333] bg-transparent hover:border-[#555]"
-                          }`}
-                        >
-                          {isSelected && (
-                            <span className="text-[#0e0e10] text-[8px] leading-none">✓</span>
-                          )}
-                        </div>
+                        <SelectBox checked={isSelected} />
                       </td>
                       <td className="px-4 py-2.5 font-mono text-[#444] tabular-nums whitespace-nowrap">
                         {e.spent_at}
@@ -200,49 +153,17 @@ export default function ExpenseTable() {
           </table>
         </div>
 
-        {/* Pagination */}
-        <div className="flex items-center justify-between border-t border-[#1a1a1e] px-4 py-3 flex-shrink-0">
-          <span className="text-[9px] font-mono text-[#c0bbb4] tabular-nums">
-            {rangeStart}–{rangeEnd} / {pagination.count.toLocaleString()}건
-          </span>
-          <div className="flex items-center gap-1">
-            <button
-              onClick={() => setPage(1)}
-              disabled={page === 1}
-              className="text-[9px] font-mono px-2 py-1 border border-[#1a1a1e] text-[#c0bbb4] hover:border-[#2a2a2e] hover:text-[#555] disabled:opacity-20 disabled:cursor-not-allowed transition-colors"
-            >
-              «
-            </button>
-            <button
-              onClick={() => setPage(page - 1)}
-              disabled={page === 1}
-              className="text-[9px] font-mono px-3 py-1 border border-[#1a1a1e] text-[#c0bbb4] hover:border-[#2a2a2e] hover:text-[#555] disabled:opacity-20 disabled:cursor-not-allowed transition-colors"
-            >
-              PREV
-            </button>
-            <span className="text-[9px] font-mono text-[#c0bbb4] tabular-nums px-3">
-              {page} / {totalPages}
-            </span>
-            <button
-              onClick={() => setPage(page + 1)}
-              disabled={page === totalPages}
-              className="text-[9px] font-mono px-3 py-1 border border-[#1a1a1e] text-[#c0bbb4] hover:border-[#2a2a2e] hover:text-[#555] disabled:opacity-20 disabled:cursor-not-allowed transition-colors"
-            >
-              NEXT
-            </button>
-            <button
-              onClick={() => setPage(totalPages)}
-              disabled={page === totalPages}
-              className="text-[9px] font-mono px-2 py-1 border border-[#1a1a1e] text-[#c0bbb4] hover:border-[#2a2a2e] hover:text-[#555] disabled:opacity-20 disabled:cursor-not-allowed transition-colors"
-            >
-              »
-            </button>
-          </div>
-        </div>
+        <Pagination
+          page={page}
+          totalPages={totalPages}
+          onPageChange={setPage}
+          summary={`${rangeStart}–${rangeEnd} / ${totalCount.toLocaleString()}건`}
+        />
       </div>
 
       {editingExpense && (
-        <EditExpenseModal
+        <ExpenseFormModal
+          mode="edit"
           expense={editingExpense}
           onClose={() => setEditingExpense(null)}
         />
@@ -255,11 +176,11 @@ export default function ExpenseTable() {
         />
       )}
 
-      {showToast && (
+      {selection.selected.size > 0 && (
         <DeleteToast
-          selectedCount={selectedIds.size}
+          selectedCount={selection.selected.size}
           onDelete={handleDelete}
-          onDismiss={handleDismiss}
+          onDismiss={selection.clear}
         />
       )}
     </>

@@ -10,7 +10,7 @@ import {
   Cell,
 } from "recharts";
 import type { TooltipContentProps } from "recharts";
-import { useStore } from "@/store/useStore";
+import { useExpenseBreakdown } from "@/lib/queries/expenseQueries";
 import { formatKRW, formatKRWFull, toBarData } from "@/lib/chartUtils";
 
 const CustomTooltip = ({ active, payload, label }: Partial<TooltipContentProps<number, string>>) => {
@@ -25,7 +25,7 @@ const CustomTooltip = ({ active, payload, label }: Partial<TooltipContentProps<n
 
 export default function MonthlyBarChart() {
   // 현재 페이지(20건)가 아니라 필터에 맞는 전체 지출을 서버에서 집계한 값을 쓴다.
-  const { breakdown, breakdownError } = useStore();
+  const { data: breakdown = null, isError: breakdownError } = useExpenseBreakdown();
   // 서버가 "YYYY-MM" 오름차순으로 준다.
   const data = toBarData(breakdown);
 

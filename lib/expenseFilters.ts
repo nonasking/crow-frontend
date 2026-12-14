@@ -194,27 +194,22 @@ export function buildQueryParams(
   return params.toString();
 }
 
-/** 예산 요약 조회용 쿼리스트링. 기준월은 시작일(없으면 오늘)에서 뽑는다. */
-export function buildBudgetSummaryParams(
+/**
+ * 요약(합계·예산) 조회용 쿼리스트링: 목록·차트와 같은 필터 + 예산 기준월.
+ * 합계가 표·차트와 같은 조건으로 계산되도록 필터는 buildFilterParams를 그대로 쓴다.
+ * 기준월은 시작일(없으면 오늘)에서 뽑는다.
+ */
+export function buildSummaryParams(
   filters: Filters,
   now: Date = new Date()
 ): string {
-  const params = new URLSearchParams();
+  const params = buildFilterParams(filters);
 
   const baseDate = filters.spent_at_after
     ? new Date(filters.spent_at_after)
     : now;
   params.set("year", String(baseDate.getFullYear()));
   params.set("month", String(baseDate.getMonth() + 1));
-
-  if (filters.category.length)
-    params.set("category", filters.category.join(","));
-  if (filters.sub_category.length)
-    params.set("sub_category", filters.sub_category.join(","));
-  if (filters.spent_at_after)
-    params.set("spent_at_after", filters.spent_at_after);
-  if (filters.spent_at_before)
-    params.set("spent_at_before", filters.spent_at_before);
 
   return params.toString();
 }

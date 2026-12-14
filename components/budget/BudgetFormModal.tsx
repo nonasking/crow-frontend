@@ -1,7 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { useExpenseOptions, useBudgetMutations } from "@/lib/queries/budgetQueries";
+import { useBudgetMutations } from "@/lib/queries/budgetQueries";
+import { useExpenseOptions } from "@/lib/queries/expenseQueries";
+import { formatApiError } from "@/lib/api/client";
 import { Budget } from "@/types";
 
 type Props =
@@ -19,7 +21,7 @@ type FormState = {
 
 export default function BudgetFormModal({ mode, budget, onClose, year, month }: Props) {
   const { data: options } = useExpenseOptions();
-  const mutations = useBudgetMutations(year, month, 1);
+  const mutations = useBudgetMutations(year, month);
 
   const [form, setForm] = useState<FormState>(
     mode === "edit"
@@ -77,13 +79,7 @@ export default function BudgetFormModal({ mode, budget, onClose, year, month }: 
       }
       onClose();
     } catch (e) {
-      try {
-        const parsed = JSON.parse(String(e).replace("Error: ", ""));
-        const messages = Object.values(parsed).flat().join(" / ");
-        setError(messages as string);
-      } catch {
-        setError("오류가 발생했습니다.");
-      }
+      setError(formatApiError(e));
     } finally {
       setLoading(false);
     }
